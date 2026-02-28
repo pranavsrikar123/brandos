@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 22 22 24;
+    --foreground: 250 250 250;
+    --card: 30 30 32;
+    --card-foreground: 250 250 250;
+    --border: 55 55 60;
+    --muted: 45 45 50;
+    --muted-foreground: 160 160 170;
+    --neon-emerald: 52 211 153;
+    --neon-indigo: 99 102 241;
+    --neon-amber: 245 158 11;
+    --neon-rose: 244 63 94;
+    --ring: 99 102 241;
+  }
+
+  * {
+    @apply border-[var(--border)];
+  }
+
+  body {
+    @apply bg-[rgb(var(--background))] text-[rgb(var(--foreground))] antialiased;
+  }
+}
+
+/* Next.js dev overlay portal - avoid 0x0 layout/a11y noise */
+nextjs-portal {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+}
+nextjs-portal [data-nextjs-dialog] {
+  pointer-events: auto;
+}
+
+@layer utilities {
+  .text-neon-emerald {
+    color: rgb(var(--neon-emerald));
+  }
+  .text-neon-indigo {
+    color: rgb(var(--neon-indigo));
+  }
+  .text-neon-amber {
+    color: rgb(var(--neon-amber));
+  }
+  .text-neon-rose {
+    color: rgb(var(--neon-rose));
+  }
+  .bg-card {
+    @apply bg-[rgb(var(--card))];
+  }
+  .border-neon-emerald\/30 {
+    border-color: rgba(var(--neon-emerald), 0.3);
+  }
+  .border-neon-indigo\/30 {
+    border-color: rgba(var(--neon-indigo), 0.3);
+  }
+}
