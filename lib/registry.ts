@@ -10,6 +10,9 @@ export interface Agent {
   pricePerTask: number;
   tasksCompleted: number;
   avgRating: number;
+  totalEarnings: number;
+  failureRate: number;
+  lastActive: string;
 }
 
 export interface AgentWithScore extends Agent {
@@ -27,6 +30,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 45,
     tasksCompleted: 1247,
     avgRating: 4.8,
+    totalEarnings: 56115,
+    failureRate: 0.06,
+    lastActive: "2m ago",
   },
   {
     id: "design-agent",
@@ -38,6 +44,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 65,
     tasksCompleted: 892,
     avgRating: 4.7,
+    totalEarnings: 57980,
+    failureRate: 0.09,
+    lastActive: "8m ago",
   },
   {
     id: "funnel-agent",
@@ -49,6 +58,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 55,
     tasksCompleted: 734,
     avgRating: 4.6,
+    totalEarnings: 40370,
+    failureRate: 0.11,
+    lastActive: "15m ago",
   },
   {
     id: "strategy-agent",
@@ -60,6 +72,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 75,
     tasksCompleted: 521,
     avgRating: 4.7,
+    totalEarnings: 39075,
+    failureRate: 0.12,
+    lastActive: "1h ago",
   },
   {
     id: "social-agent",
@@ -71,6 +86,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 40,
     tasksCompleted: 1563,
     avgRating: 4.5,
+    totalEarnings: 62520,
+    failureRate: 0.08,
+    lastActive: "5m ago",
   },
   {
     id: "deck-agent",
@@ -82,6 +100,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 60,
     tasksCompleted: 612,
     avgRating: 4.8,
+    totalEarnings: 36720,
+    failureRate: 0.10,
+    lastActive: "32m ago",
   },
   {
     id: "seo-agent",
@@ -93,6 +114,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 50,
     tasksCompleted: 445,
     avgRating: 4.4,
+    totalEarnings: 22250,
+    failureRate: 0.13,
+    lastActive: "2h ago",
   },
   {
     id: "video-agent",
@@ -104,6 +128,9 @@ const AGENTS: Agent[] = [
     pricePerTask: 80,
     tasksCompleted: 298,
     avgRating: 4.6,
+    totalEarnings: 23840,
+    failureRate: 0.15,
+    lastActive: "3h ago",
   },
 ];
 

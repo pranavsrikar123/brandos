@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callGroq } from "@/lib/groq";
-import { selectAgents, type AgentWithScore } from "@/lib/registry";
+import { selectAgents } from "@/lib/registry";
+import { decomposeWorkstreams, buildWorkstreamPlans } from "@/lib/supervisor";
 
 function extractKeywords(text: string): string[] {
   try {
@@ -16,7 +17,6 @@ function extractKeywords(text: string): string[] {
       }
     }
   } catch {
-    // fallback: split by comma
     const parts = text.split(/[,;]/).map((s) => s.trim().replace(/^["'\[]|["'\] ]$/g, ""));
     return parts.filter(Boolean).slice(0, 5);
   }
@@ -28,29 +28,32 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const brief = typeof body.brief === "string" ? body.brief : "";
     if (!brief.trim()) {
-      return NextResponse.json(
-        { error: "Brief is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Brief is required" }, { status: 400 });
     }
 
-    const prompt = `You are a project analyst. Given this brief, extract exactly 5 keywords describing deliverables and skills needed. Return ONLY a JSON array of strings, nothing else.
+    const keywordPrompt = `You are a project analyst. Given this brief, extract exactly 5 keywords describing deliverables and skills needed. Return ONLY a JSON array of strings, nothing else.
 
 Brief: "${brief.slice(0, 500)}"
 
 Example output: ["logo","tagline","landing-page","brand-voice","messaging"]`;
 
-    const raw = await callGroq(prompt, { maxTokens: 150, raw: true });
-    const keywords = extractKeywords(raw);
-    const fallbackKeywords = ["branding", "messaging", "design"];
-    const finalKeywords = keywords.length >= 2 ? keywords : fallbackKeywords;
+    // Run keyword extraction and workstream decomposition in parallel
+    const [keywordRaw, rawWorkstreams] = await Promise.all([
+      callGroq(keywordPrompt, { maxTokens: 150, raw: true }),
+      decomposeWorkstreams(brief),
+    ]);
+
+    const keywords = extractKeywords(keywordRaw);
+    const finalKeywords = keywords.length >= 2 ? keywords : ["branding", "messaging", "design"];
 
     const agents = selectAgents(finalKeywords, 3);
-    const totalCreditsEstimate = agents.reduce((sum, a) => sum + a.pricePerTask, 0);
+    const workstreams = buildWorkstreamPlans(rawWorkstreams);
+    const totalCreditsEstimate = workstreams.reduce((sum, ws) => sum + ws.creditsAllocated, 0);
 
     return NextResponse.json({
       keywords: finalKeywords,
       agents,
+      workstreams,
       totalCreditsEstimate,
     });
   } catch (err) {

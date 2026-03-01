@@ -64,6 +64,7 @@ export default function Home() {
                 setDeliverables(data);
                 setDeliverablesLoading(false);
               }}
+              onViewDeliverables={() => setTab("deliverables")}
             />
           </TabsContent>
           <TabsContent value="marketplace" className="mt-0">

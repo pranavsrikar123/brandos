@@ -5,14 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
-  Cpu,
   Play,
-  Pause,
+  Square,
   ChevronRight,
+  ChevronDown,
   Coins,
-  FileText,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  RotateCcw,
+  ExternalLink,
 } from "lucide-react";
 import type { AgentWithScore } from "@/lib/registry";
+import type { WorkstreamPlan } from "@/lib/supervisor";
 import type { DeliverablesData } from "@/components/deliverables-gallery";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -26,20 +31,29 @@ interface LogEvent {
   creditsUsed: number;
 }
 
-interface DisplayAgent extends AgentWithScore {
-  status: "idle" | "active" | "complete";
+interface Transaction {
+  id: string;
+  agent: string;
+  credits: number;
+  workstream: string;
+  status: "pending" | "settled" | "refunded";
 }
+
+type WorkstreamStatus = WorkstreamPlan["status"];
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DEFAULT_BRIEF =
   "We are building a developer-first analytics platform. The brand should feel precise, technical, and trustworthy. Think Linear meets Stripe. We need a logo, a tagline, and a landing page wireframe. The tone is professional-minimalist. Target audience: technical founders and engineering leads at Series A startups.";
 
-const CREDITS_BUDGET = 250;
-const TOTAL_LOG_EVENTS = 20;
-const FIT_SCORE_MAX = 80;
+const SUGGESTED_PROMPTS = [
+  "Launch my B2B SaaS brand",
+  "Create a pitch deck for seed investors",
+  "Build my personal brand for LinkedIn",
+  "Rebrand an established startup",
+];
 
-// ─── Log colour maps (v0 style) ───────────────────────────────────────────────
+const TONE_OPTIONS = ["Professional", "Playful", "Bold", "Minimal"];
 
 const logLabelColors: Record<LogEvent["type"], string> = {
   supervisor: "text-white/70",
@@ -59,62 +73,119 @@ const logMessageColors: Record<LogEvent["type"], string> = {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function FitScoreRing({ score, max = FIT_SCORE_MAX }: { score: number; max?: number }) {
-  const pct = Math.min(100, Math.round((score / max) * 100));
-  const circumference = 2 * Math.PI * 18;
-  const offset = circumference - (pct / 100) * circumference;
+function WorkstreamCard({
+  ws,
+  status,
+  expanded,
+  onToggle,
+}: {
+  ws: WorkstreamPlan;
+  status: WorkstreamStatus;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const agentTypeColor =
+    ws.assignedAgent.name.toLowerCase().includes("copy") ||
+    ws.assignedAgent.name.toLowerCase().includes("deck") ||
+    ws.assignedAgent.name.toLowerCase().includes("seo") ||
+    ws.assignedAgent.name.toLowerCase().includes("social")
+      ? "text-neon-indigo"
+      : ws.assignedAgent.name.toLowerCase().includes("design") ||
+        ws.assignedAgent.name.toLowerCase().includes("video")
+      ? "text-neon-emerald"
+      : "text-amber-400";
+
   return (
-    <div className="relative flex h-12 w-12 items-center justify-center">
-      <svg className="h-12 w-12 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
-        <circle
-          cx="20"
-          cy="20"
-          r="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="text-[rgb(45,45,50)]"
-        />
-        <circle
-          cx="20"
-          cy="20"
-          r="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="text-neon-emerald transition-all duration-700"
-        />
-      </svg>
-      <span className="absolute font-mono text-[10px] font-bold text-white">{pct}%</span>
+    <div
+      className={cn(
+        "flex-1 min-w-[180px] rounded-lg border bg-[rgb(22,22,24)] transition-all duration-300",
+        status === "active"
+          ? "border-neon-emerald/50 shadow-[0_0_12px_rgb(52,211,153,0.1)]"
+          : status === "complete"
+          ? "border-neon-emerald/25"
+          : status === "failed"
+          ? "border-red-500/40"
+          : "border-[rgb(55,55,60)]"
+      )}
+    >
+      <div className="p-4">
+        {/* Status + name row */}
+        <div className="flex items-center gap-2 mb-2">
+          {status === "active" && (
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon-emerald opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald" />
+            </span>
+          )}
+          {status === "complete" && (
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-neon-emerald" />
+          )}
+          {status === "failed" && (
+            <span className="inline-flex h-2 w-2 rounded-full bg-red-500 shrink-0" />
+          )}
+          {status === "pending" && (
+            <span className="inline-flex h-2 w-2 rounded-full bg-[rgb(80,80,90)] shrink-0" />
+          )}
+          <span className="text-sm font-semibold text-white truncate">{ws.name}</span>
+        </div>
+
+        {/* Agent + score */}
+        <div className="flex items-center justify-between mb-1">
+          <span className={cn("text-xs font-medium", agentTypeColor)}>
+            {ws.assignedAgent.name}
+          </span>
+          <span className="font-mono text-[11px] text-[rgb(160,160,170)]">
+            {ws.adjustedScore.toFixed(1)}
+          </span>
+        </div>
+
+        <p className="text-[10px] text-[rgb(100,100,110)] mb-3 leading-relaxed line-clamp-2">
+          {ws.description}
+        </p>
+
+        {/* Expand reasoning */}
+        <button
+          onClick={onToggle}
+          className="flex items-center gap-1 text-[10px] text-[rgb(120,120,130)] hover:text-white transition-colors"
+        >
+          {expanded ? (
+            <ChevronDown className="h-3 w-3" />
+          ) : (
+            <ChevronRight className="h-3 w-3" />
+          )}
+          Selection Reasoning
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="border-t border-[rgb(40,40,45)] px-4 py-3 font-mono text-[10px] leading-relaxed text-[rgb(130,130,140)]">
+          <div className="space-y-0.5">
+            <div>Workstream: <span className="text-white">{ws.name}</span></div>
+            <div>├─ Candidates evaluated: <span className="text-white">{ws.candidateCount}</span></div>
+            <div>├─ Critical path weight: <span className="text-white">{ws.criticalPathWeight}x</span>{ws.criticalPathWeight > 1 ? <span className="text-amber-400/70"> (has downstream deps)</span> : ""}</div>
+            <div>├─ Winner: <span className={agentTypeColor}>{ws.assignedAgent.name}</span></div>
+            <div>│  ├─ Success Rate: <span className="text-white">{(ws.assignedAgent.successRate * 100).toFixed(0)}%</span></div>
+            <div>│  ├─ Price: <span className="text-white">{ws.assignedAgent.pricePerTask} credits</span></div>
+            <div>│  ├─ Skills matched: <span className="text-white">{ws.requiredSkills.length}/{ws.requiredSkills.length}</span></div>
+            <div>│  ├─ Base Fit: <span className="text-white">{ws.baseScore.toFixed(1)}</span></div>
+            <div>│  └─ Risk-Adjusted Fit: <span className="text-neon-emerald">{ws.adjustedScore.toFixed(1)}</span></div>
+            {ws.runnerUp && (
+              <div>└─ Runner-up: <span className="text-white">{ws.runnerUp.name}</span> (Fit: {ws.runnerUp.adjustedScore.toFixed(1)})</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function StatusIndicator({ status }: { status: DisplayAgent["status"] }) {
-  if (status === "active") {
-    return (
-      <span className="relative flex h-2 w-2" aria-label="Active">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon-emerald opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald" />
-      </span>
-    );
-  }
-  if (status === "complete") {
-    return (
-      <span
-        className="inline-flex h-2 w-2 rounded-full bg-neon-emerald"
-        aria-label="Complete"
-      />
-    );
-  }
+function SkeletonCard() {
   return (
-    <span
-      className="inline-flex h-2 w-2 rounded-full bg-[rgb(160,160,170)]/50"
-      aria-label="Idle"
-    />
+    <div className="flex-1 min-w-[180px] rounded-lg border border-[rgb(55,55,60)] bg-[rgb(22,22,24)] p-4 animate-pulse">
+      <div className="h-3 w-24 rounded bg-[rgb(45,45,50)] mb-3" />
+      <div className="h-2.5 w-16 rounded bg-[rgb(40,40,45)] mb-2" />
+      <div className="h-2 w-32 rounded bg-[rgb(40,40,45)]" />
+    </div>
   );
 }
 
@@ -124,29 +195,46 @@ interface CommandCenterProps {
   onSprintStart?: () => void;
   onDeliverablesStart?: () => void;
   onDeliverables?: (data: DeliverablesData) => void;
+  onViewDeliverables?: () => void;
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function CommandCenter({ onSprintStart, onDeliverablesStart, onDeliverables }: CommandCenterProps) {
+export function CommandCenter({
+  onSprintStart,
+  onDeliverablesStart,
+  onDeliverables,
+  onViewDeliverables,
+}: CommandCenterProps) {
   const [brief, setBrief] = useState("");
-  const [phase, setPhase] = useState<"idle" | "selecting" | "executing" | "done">("idle");
+  const [creditBudget, setCreditBudget] = useState(250);
+  const [tone, setTone] = useState("Professional");
+  const [audience, setAudience] = useState("");
+  const [inspiration, setInspiration] = useState("");
+  const [brandSoulOpen, setBrandSoulOpen] = useState(false);
+
+  const [phase, setPhase] = useState<"idle" | "analyzing" | "executing" | "done">("idle");
   const [keywords, setKeywords] = useState<string[]>([]);
-  const [agents, setAgents] = useState<DisplayAgent[]>([]);
+  const [workstreams, setWorkstreams] = useState<WorkstreamPlan[]>([]);
+  const [workstreamStatuses, setWorkstreamStatuses] = useState<Map<string, WorkstreamStatus>>(
+    new Map()
+  );
   const [logs, setLogs] = useState<LogEvent[]>([]);
-  const [creditsCommitted, setCreditsCommitted] = useState(0);
-  const [totalCreditsEstimate, setTotalCreditsEstimate] = useState(0);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [creditsSpent, setCreditsSpent] = useState(0);
+
+  const [expandedWs, setExpandedWs] = useState<string | null>(null);
 
   const logContainerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Session memory — restore brief from localStorage after mount
+  // Session memory
   useEffect(() => {
     const saved = localStorage.getItem("brandos-brief");
     setBrief(saved ?? DEFAULT_BRIEF);
   }, []);
 
-  // Auto-scroll execution log — scroll the container, NOT the page
+  // Auto-scroll log container only
   useEffect(() => {
     const el = logContainerRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -161,10 +249,10 @@ export function CommandCenter({ onSprintStart, onDeliverablesStart, onDeliverabl
     setLogs((prev) => [
       ...prev,
       {
-        id: prev.length,
+        id: prev.length + 9000,
         agent: "System",
         message: msg,
-        type: "system",
+        type: "system" as const,
         timestamp: new Date().toTimeString().slice(0, 8),
         creditsUsed: 0,
       },
@@ -173,57 +261,54 @@ export function CommandCenter({ onSprintStart, onDeliverablesStart, onDeliverabl
 
   const runSprint = useCallback(async () => {
     onSprintStart?.();
-    setPhase("selecting");
+    setPhase("analyzing");
     setKeywords([]);
-    setAgents([]);
+    setWorkstreams([]);
+    setWorkstreamStatuses(new Map());
     setLogs([]);
-    setCreditsCommitted(0);
-    setTotalCreditsEstimate(0);
+    setTransactions([]);
+    setCreditsSpent(0);
     abortRef.current = new AbortController();
 
     try {
-      addSystemLog("Analyzing project brief...");
+      const briefPayload = brief + (audience ? ` Target audience: ${audience}.` : "") + (inspiration ? ` Inspiration: ${inspiration}.` : "") + ` Tone: ${tone}.`;
+
       const briefRes = await fetch("/api/brief", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief }),
+        body: JSON.stringify({ brief: briefPayload }),
         signal: abortRef.current.signal,
       });
 
       if (!briefRes.ok) {
         const err = await briefRes.json().catch(() => ({}));
-        throw new Error(
-          (err as { error?: string }).error || `Brief API error: ${briefRes.status}`
-        );
+        throw new Error((err as { error?: string }).error || `Brief API error: ${briefRes.status}`);
       }
 
       const data = await briefRes.json();
       setKeywords(data.keywords || []);
-      const withStatus: DisplayAgent[] = (data.agents || []).map((a: AgentWithScore) => ({
-        ...a,
-        status: "idle" as const,
-      }));
-      setAgents(withStatus);
-      setTotalCreditsEstimate(data.totalCreditsEstimate || 0);
-      addSystemLog(`Selected ${withStatus.length} agents. Starting execution...`);
+      const wsList: WorkstreamPlan[] = data.workstreams || [];
+      setWorkstreams(wsList);
+      const initialStatuses = new Map<string, WorkstreamStatus>();
+      wsList.forEach((ws: WorkstreamPlan) => initialStatuses.set(ws.id, "pending"));
+      setWorkstreamStatuses(initialStatuses);
+
       setPhase("executing");
 
-      const briefEncoded = encodeURIComponent(brief);
-      const executeRes = await fetch(`/api/execute?brief=${briefEncoded}`, {
+      const executeRes = await fetch("/api/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: briefPayload, workstreams: wsList }),
         signal: abortRef.current.signal,
       });
 
-      if (!executeRes.ok) {
-        throw new Error(`Execute API error: ${executeRes.status}`);
-      }
+      if (!executeRes.ok) throw new Error(`Execute API error: ${executeRes.status}`);
 
       const reader = executeRes.body?.getReader();
       if (!reader) throw new Error("No response body");
 
       const dec = new TextDecoder();
       let buf = "";
-
-      setAgents((prev) => prev.map((a) => ({ ...a, status: "active" as const })));
 
       while (true) {
         const { done, value } = await reader.read();
@@ -234,299 +319,428 @@ export function CommandCenter({ onSprintStart, onDeliverablesStart, onDeliverabl
 
         for (const part of parts) {
           const dataLine = part.split("\n").find((l) => l.startsWith("data: "));
-          if (dataLine) {
-            try {
-              const parsed = JSON.parse(dataLine.slice(6));
-              if (parsed.done) {
-                setCreditsCommitted(parsed.totalCredits ?? 0);
-                setPhase("done");
-                setAgents((prev) =>
-                  prev.map((a) => ({ ...a, status: "complete" as const }))
-                );
-                addSystemLog("Sprint complete.");
-                addSystemLog("Compiling deliverables...");
-                onDeliverablesStart?.();
-                try {
-                  const delivRes = await fetch("/api/deliverables", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ brief, keywords: data.keywords || [] }),
-                  });
-                  if (delivRes.ok) {
-                    const delivData = (await delivRes.json()) as DeliverablesData;
-                    onDeliverables?.(delivData);
-                    addSystemLog("Deliverables ready — switch to the Deliverables tab.");
-                  } else {
-                    addSystemLog("Deliverables generation failed.");
-                  }
-                } catch {
-                  addSystemLog("Deliverables generation skipped.");
+          if (!dataLine) continue;
+          try {
+            const parsed = JSON.parse(dataLine.slice(6));
+
+            if (parsed.done) {
+              setCreditsSpent(parsed.totalCredits ?? 0);
+              setPhase("done");
+              addSystemLog("Sprint complete. Compiling deliverables...");
+              onDeliverablesStart?.();
+              try {
+                const delivRes = await fetch("/api/deliverables", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ brief: briefPayload, keywords: data.keywords || [] }),
+                });
+                if (delivRes.ok) {
+                  const delivData = (await delivRes.json()) as DeliverablesData;
+                  onDeliverables?.(delivData);
+                  addSystemLog("Deliverables ready.");
                 }
-                return;
+              } catch {
+                addSystemLog("Deliverables generation skipped.");
               }
-              setLogs((prev) => [...prev, parsed]);
-              if (parsed.creditsUsed != null) {
-                setCreditsCommitted(parsed.creditsUsed);
-              }
-            } catch {
-              // ignore parse errors
+              return;
             }
+
+            if (parsed.workstreamUpdate) {
+              const { id, status } = parsed.workstreamUpdate as { id: string; status: WorkstreamStatus };
+              setWorkstreamStatuses((prev) => new Map([...prev, [id, status]]));
+              continue;
+            }
+
+            if (parsed.transaction) {
+              setTransactions((prev) => [...prev, parsed.transaction as Transaction]);
+              continue;
+            }
+
+            // Regular log event
+            setLogs((prev) => [...prev, parsed as LogEvent]);
+            if ((parsed as LogEvent).creditsUsed != null) {
+              setCreditsSpent((parsed as LogEvent).creditsUsed);
+            }
+          } catch {
+            // ignore parse errors
           }
         }
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") {
-        addSystemLog("Execution stopped by user.");
+        addSystemLog("Execution stopped.");
       } else {
         addSystemLog(`Error: ${(err as Error).message}`);
       }
       setPhase("idle");
-      setAgents((prev) =>
-        prev.map((a) => ({
-          ...a,
-          status: a.status === "active" ? ("idle" as const) : a.status,
-        }))
-      );
     }
-  }, [brief, addSystemLog, onSprintStart, onDeliverablesStart, onDeliverables]);
+  }, [brief, audience, inspiration, tone, addSystemLog, onSprintStart, onDeliverablesStart, onDeliverables]);
 
   const stopSprint = useCallback(() => {
-    if (abortRef.current) abortRef.current.abort();
+    abortRef.current?.abort();
   }, []);
 
-  const isRunning = phase === "selecting" || phase === "executing";
-  const commitPercent = Math.min((creditsCommitted / CREDITS_BUDGET) * 100, 100);
+  const resetSprint = useCallback(() => {
+    abortRef.current?.abort();
+    setPhase("idle");
+    setKeywords([]);
+    setWorkstreams([]);
+    setWorkstreamStatuses(new Map());
+    setLogs([]);
+    setTransactions([]);
+    setCreditsSpent(0);
+  }, []);
+
+  const isRunning = phase === "analyzing" || phase === "executing";
+  const commitPercent = Math.min((creditsSpent / creditBudget) * 100, 100);
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
+  // Phase 1: Centered brief input
+  if (phase === "idle") {
+    return (
+      <div className="mx-auto max-w-[700px] flex flex-col gap-6 py-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
+            What are you building?
+          </h1>
+          <p className="text-[rgb(130,130,140)]">
+            Describe your vision. The Supervisor orchestrates the rest.
+          </p>
+        </div>
+
+        {/* Main textarea */}
+        <textarea
+          value={brief}
+          onChange={(e) => handleBriefChange(e.target.value)}
+          rows={7}
+          className="w-full resize-none rounded-xl border border-[rgb(55,55,60)] bg-[rgb(22,22,24)] p-4 text-sm leading-relaxed text-white placeholder:text-[rgb(80,80,90)] focus:border-neon-indigo/60 focus:outline-none focus:ring-1 focus:ring-neon-indigo/30 transition-colors"
+          placeholder="Describe your product, brand vision, target audience, and desired deliverables..."
+        />
+
+        {/* Credit budget */}
+        <div className="flex items-center gap-4">
+          <label className="text-xs text-[rgb(130,130,140)] shrink-0 w-28">
+            Credit Budget
+          </label>
+          <input
+            type="range"
+            min={100}
+            max={500}
+            step={25}
+            value={creditBudget}
+            onChange={(e) => setCreditBudget(Number(e.target.value))}
+            className="flex-1 accent-[rgb(52,211,153)]"
+          />
+          <span className="font-mono text-sm text-white w-16 text-right">
+            {creditBudget} cr
+          </span>
+        </div>
+
+        {/* Brand Soul accordion */}
+        <div className="rounded-xl border border-[rgb(45,45,50)] bg-[rgb(20,20,22)] overflow-hidden">
+          <button
+            className="w-full flex items-center justify-between px-4 py-3 text-sm text-[rgb(130,130,140)] hover:text-white transition-colors"
+            onClick={() => setBrandSoulOpen((o) => !o)}
+          >
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5" />
+              Brand Soul
+              <span className="text-xs text-[rgb(80,80,90)]">(optional)</span>
+            </span>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 transition-transform duration-200",
+                brandSoulOpen && "rotate-180"
+              )}
+            />
+          </button>
+          {brandSoulOpen && (
+            <div className="px-4 pb-4 grid gap-3 border-t border-[rgb(40,40,45)] pt-3">
+              <div className="flex items-center gap-3">
+                <label className="text-xs text-[rgb(130,130,140)] w-28 shrink-0">Tone</label>
+                <select
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value)}
+                  className="flex-1 rounded-md border border-[rgb(55,55,60)] bg-[rgb(28,28,30)] px-3 py-1.5 text-sm text-white focus:outline-none focus:border-neon-indigo/50"
+                >
+                  {TONE_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-xs text-[rgb(130,130,140)] w-28 shrink-0">
+                  Audience
+                </label>
+                <input
+                  type="text"
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value)}
+                  placeholder="e.g. B2B technical founders"
+                  className="flex-1 rounded-md border border-[rgb(55,55,60)] bg-[rgb(28,28,30)] px-3 py-1.5 text-sm text-white placeholder:text-[rgb(70,70,80)] focus:outline-none focus:border-neon-indigo/50"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-xs text-[rgb(130,130,140)] w-28 shrink-0">
+                  Inspiration
+                </label>
+                <input
+                  type="text"
+                  value={inspiration}
+                  onChange={(e) => setInspiration(e.target.value)}
+                  placeholder="e.g. Linear, Stripe, Notion"
+                  className="flex-1 rounded-md border border-[rgb(55,55,60)] bg-[rgb(28,28,30)] px-3 py-1.5 text-sm text-white placeholder:text-[rgb(70,70,80)] focus:outline-none focus:border-neon-indigo/50"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Suggested prompt chips */}
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTED_PROMPTS.map((p) => (
+            <button
+              key={p}
+              onClick={() => handleBriefChange(p)}
+              className="rounded-full border border-[rgb(55,55,60)] bg-[rgb(25,25,27)] px-3 py-1.5 text-xs text-[rgb(160,160,170)] hover:border-neon-indigo/40 hover:text-white transition-colors"
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        <Button
+          onClick={runSprint}
+          disabled={!brief.trim()}
+          className="w-full gap-2 bg-neon-emerald text-[rgb(15,15,17)] font-semibold hover:bg-neon-emerald/90 h-11 text-sm"
+        >
+          <Play className="h-4 w-4" />
+          Run Sprint
+        </Button>
+      </div>
+    );
+  }
+
+  // Phases 2-4: Execution view (full width, single column)
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Strategic Procurement
-        </h1>
-        <p className="text-sm text-[rgb(160,160,170)]">
-          Define your vision. The Supervisor selects the best-fit agents and orchestrates
-          execution.
-        </p>
+    <div className="flex flex-col gap-5">
+      {/* Compressed brief header */}
+      <div className="flex items-start gap-4 rounded-xl border border-[rgb(45,45,50)] bg-[rgb(22,22,24)] px-4 py-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-[rgb(100,100,110)] mb-0.5">
+            Brief
+          </p>
+          <p className="text-sm text-[rgb(180,180,190)] truncate">{brief}</p>
+          {keywords.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {keywords.map((kw, i) => (
+                <Badge
+                  key={i}
+                  variant="outline"
+                  className="border-neon-emerald/25 text-neon-emerald text-[10px] py-0"
+                >
+                  {kw}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {isRunning ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5 border-[rgb(55,55,60)] text-[rgb(160,160,170)] hover:text-white h-8 text-xs"
+              onClick={stopSprint}
+            >
+              <Square className="h-3 w-3" />
+              Stop
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5 border-[rgb(55,55,60)] text-[rgb(160,160,170)] hover:text-white h-8 text-xs"
+              onClick={resetSprint}
+            >
+              <RotateCcw className="h-3 w-3" />
+              New Sprint
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Keywords */}
-      {keywords.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {keywords.map((kw, i) => (
-            <Badge
-              key={i}
-              variant="outline"
-              className="border-neon-emerald/30 text-neon-emerald text-xs"
-            >
-              {kw}
-            </Badge>
-          ))}
+      {/* Resource allocation bar */}
+      <div className="flex items-center gap-4 px-1">
+        <Coins className="h-3.5 w-3.5 text-[rgb(130,130,140)] shrink-0" />
+        <div className="flex-1 h-1.5 rounded-full bg-[rgb(40,40,45)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-neon-emerald transition-all duration-700 ease-out"
+            style={{ width: `${commitPercent}%` }}
+          />
+        </div>
+        <span className="font-mono text-xs text-[rgb(160,160,170)] shrink-0 w-32 text-right">
+          {creditsSpent} / {creditBudget} credits
+        </span>
+      </div>
+
+      {/* Workstream decomposition panel */}
+      <div className="rounded-xl border border-[rgb(45,45,50)] bg-[rgb(18,18,20)] p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[rgb(130,130,140)]">
+            Task Decomposition
+          </span>
+          <span className="text-[10px] text-[rgb(80,80,90)]">— Supervisor intelligence</span>
+        </div>
+
+        {phase === "analyzing" ? (
+          <div className="flex gap-3 items-center">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3 flex-1">
+                <SkeletonCard />
+                {i < 2 && <ArrowRight className="h-4 w-4 text-[rgb(55,55,60)] shrink-0" />}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-0 items-start">
+            {workstreams.map((ws, i) => (
+              <div key={ws.id} className="flex items-start gap-0 flex-1 min-w-0">
+                <WorkstreamCard
+                  ws={ws}
+                  status={workstreamStatuses.get(ws.id) ?? "pending"}
+                  expanded={expandedWs === ws.id}
+                  onToggle={() => setExpandedWs(expandedWs === ws.id ? null : ws.id)}
+                />
+                {i < workstreams.length - 1 && (
+                  <div className="flex items-center px-2 pt-5 shrink-0">
+                    <ArrowRight
+                      className={cn(
+                        "h-4 w-4 transition-colors duration-300",
+                        workstreamStatuses.get(ws.id) === "complete"
+                          ? "text-neon-emerald"
+                          : "text-[rgb(55,55,60)]"
+                      )}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Execution log */}
+      {(phase === "executing" || phase === "done") && (
+        <div className="rounded-xl border border-[rgb(45,45,50)] bg-[rgb(18,18,20)]">
+          <div className="flex items-center justify-between border-b border-[rgb(40,40,45)] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                {isRunning ? (
+                  <>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon-emerald opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald" />
+                  </>
+                ) : (
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald/50" />
+                )}
+              </span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[rgb(130,130,140)]">
+                Execution Log
+              </span>
+            </div>
+            <span className="font-mono text-[10px] text-[rgb(100,100,110)]">
+              {logs.length} events
+            </span>
+          </div>
+
+          <div ref={logContainerRef} className="h-80 overflow-y-auto p-1">
+            {logs.length === 0 && (
+              <div className="flex h-full items-center justify-center">
+                <p className="font-mono text-xs text-[rgb(80,80,90)]">
+                  Supervisor initializing...
+                </p>
+              </div>
+            )}
+            {logs.map((log) => (
+              <div
+                key={log.id}
+                className="flex items-start gap-2 px-3 py-1.5 font-mono text-xs leading-relaxed"
+              >
+                <span className="shrink-0 text-[rgb(160,160,170)]/30">{log.timestamp}</span>
+                <ChevronRight
+                  className="mt-0.5 h-3 w-3 shrink-0 text-[rgb(160,160,170)]/20"
+                  aria-hidden
+                />
+                <span className={cn("shrink-0", logLabelColors[log.type])}>
+                  {log.agent}:
+                </span>
+                <span className={logMessageColors[log.type]}>{log.message}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* Two-column layout */}
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
-        {/* ── Left column: Brief + Resource ── */}
-        <div className="flex flex-col gap-5">
-          {/* Project Brief */}
-          <div className="rounded-lg border border-[rgb(55,55,60)] bg-[rgb(30,30,32)] p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[rgb(160,160,170)]" aria-hidden />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[rgb(160,160,170)]">
-                Project Brief
-              </h2>
-            </div>
-            <textarea
-              value={brief}
-              onChange={(e) => handleBriefChange(e.target.value)}
-              rows={10}
-              disabled={isRunning}
-              className="w-full resize-none rounded-md border border-[rgb(55,55,60)] bg-[rgb(22,22,24)] p-3 font-mono text-xs leading-relaxed text-white placeholder:text-[rgb(100,100,110)] focus:border-neon-indigo focus:outline-none focus:ring-1 focus:ring-neon-indigo disabled:opacity-60"
-              placeholder="Describe your product, brand vision, target audience, and desired deliverables..."
-            />
-            <div className="mt-3 flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                className="gap-1.5 bg-neon-emerald text-[rgb(22,22,24)] hover:bg-neon-emerald/90"
-                onClick={runSprint}
-                disabled={isRunning || !brief.trim()}
-              >
-                <Play className="h-3 w-3" aria-hidden />
-                {phase === "selecting" ? "Analyzing..." : "Run Sprint"}
-              </Button>
-              {isRunning && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-[rgb(55,55,60)] text-[rgb(160,160,170)] hover:text-white"
-                  onClick={stopSprint}
-                  aria-label="Stop execution"
-                >
-                  <Pause className="h-3 w-3" aria-hidden />
-                  Stop
-                </Button>
-              )}
-              {phase === "done" && (
-                <Badge
-                  variant="outline"
-                  className="border-neon-emerald/30 text-neon-emerald"
-                >
-                  Sprint Complete
-                </Badge>
-              )}
-            </div>
-          </div>
-
-          {/* Resource Allocation */}
-          <div className="rounded-lg border border-[rgb(55,55,60)] bg-[rgb(30,30,32)] p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Coins className="h-4 w-4 text-[rgb(160,160,170)]" aria-hidden />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[rgb(160,160,170)]">
-                Resource Allocation
-              </h2>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono text-2xl font-bold text-white">
-                {creditsCommitted.toFixed(1)}
-              </span>
-              <span className="font-mono text-sm text-[rgb(160,160,170)]">
-                / {CREDITS_BUDGET} credits
-              </span>
-            </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[rgb(45,45,50)]">
+      {/* Transaction ledger */}
+      {transactions.length > 0 && (
+        <div className="rounded-xl border border-[rgb(45,45,50)] bg-[rgb(18,18,20)] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[rgb(130,130,140)] mb-3">
+            Transaction Ledger
+          </p>
+          <div className="space-y-1.5">
+            {transactions.map((txn, i) => (
               <div
-                className="h-full rounded-full bg-neon-emerald transition-all duration-700 ease-out"
-                style={{ width: `${commitPercent}%` }}
-              />
-            </div>
-            <div className="mt-2 flex justify-between text-[10px] text-[rgb(160,160,170)]">
-              <span>{commitPercent.toFixed(0)}% committed</span>
-              <span>
-                {Math.max(0, CREDITS_BUDGET - creditsCommitted).toFixed(1)} remaining
-              </span>
-            </div>
-            {totalCreditsEstimate > 0 && (
-              <p className="mt-2 text-[10px] text-[rgb(100,100,110)]">
-                Estimate: {totalCreditsEstimate} credits
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* ── Right column: Workforce + Log ── */}
-        <div className="flex flex-col gap-5">
-          {/* Workforce Selection */}
-          <div className="rounded-lg border border-[rgb(55,55,60)] bg-[rgb(30,30,32)] p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-[rgb(160,160,170)]" aria-hidden />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[rgb(160,160,170)]">
-                  Workforce Selection
-                </h2>
-              </div>
-              <Badge
-                variant="outline"
-                className="border-[rgb(55,55,60)] text-[10px] text-[rgb(160,160,170)]"
+                key={i}
+                className="flex items-center gap-3 font-mono text-[11px] text-[rgb(130,130,140)]"
               >
-                {agents.length > 0 ? `${agents.length} Best-Fit Agents` : "Awaiting Brief"}
-              </Badge>
-            </div>
-
-            {agents.length === 0 ? (
-              <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-[rgb(55,55,60)]">
-                <p className="font-mono text-xs text-[rgb(100,100,110)]">
-                  {phase === "selecting"
-                    ? "Analyzing brief & selecting agents..."
-                    : "Submit a brief to begin agent selection"}
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-3">
-                {agents.map((agent) => (
-                  <div
-                    key={agent.id}
-                    className="flex flex-col items-center gap-3 rounded-lg border border-[rgb(55,55,60)] bg-[rgb(22,22,24)] p-4 transition-colors hover:border-neon-indigo/20"
-                  >
-                    <FitScoreRing score={agent.fitScore} />
-                    <div className="text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <StatusIndicator status={agent.status} />
-                        <span className="text-sm font-semibold text-white">
-                          {agent.name}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-[rgb(160,160,170)]">{agent.role}</p>
-                    </div>
-                    <div className="flex w-full items-center justify-between border-t border-[rgb(55,55,60)] pt-2 text-[10px] text-[rgb(160,160,170)]">
-                      <span>{agent.tasksCompleted.toLocaleString()} tasks</span>
-                      <span>{agent.avgRating} avg</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Execution Log */}
-          <div className="flex flex-1 flex-col rounded-lg border border-[rgb(55,55,60)] bg-[rgb(22,22,24)]">
-            <div className="flex items-center justify-between border-b border-[rgb(55,55,60)] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2 w-2">
-                  {isRunning ? (
-                    <>
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon-emerald opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald" />
-                    </>
-                  ) : (
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[rgb(160,160,170)]/50" />
+                <span className="text-[rgb(80,80,90)] w-16 shrink-0">{txn.id}</span>
+                <span className="flex-1 text-white truncate">{txn.agent}</span>
+                <span className="w-20 text-right">{txn.credits} cr</span>
+                <span className="w-28 truncate text-[rgb(100,100,110)]">{txn.workstream}</span>
+                <span
+                  className={cn(
+                    "w-20 text-right shrink-0",
+                    txn.status === "settled"
+                      ? "text-neon-emerald"
+                      : txn.status === "refunded"
+                      ? "text-red-400"
+                      : "text-amber-400"
                   )}
-                </span>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[rgb(160,160,170)]">
-                  Execution Log
-                </h2>
-              </div>
-              <span className="font-mono text-[10px] text-[rgb(160,160,170)]">
-                {logs.length} / {TOTAL_LOG_EVENTS} events
-              </span>
-            </div>
-
-            <div ref={logContainerRef} className="h-72 overflow-y-auto p-1">
-              {logs.length === 0 && (
-                <div className="flex h-full items-center justify-center">
-                  <p className="font-mono text-xs text-[rgb(100,100,110)]">
-                    {phase === "selecting"
-                      ? "Supervisor analyzing brief..."
-                      : "Awaiting sprint initialization..."}
-                  </p>
-                </div>
-              )}
-              {logs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-start gap-2 px-3 py-1.5 font-mono text-xs leading-relaxed"
                 >
-                  <span className="shrink-0 text-[rgb(160,160,170)]/40">
-                    {log.timestamp}
-                  </span>
-                  <ChevronRight
-                    className="mt-0.5 h-3 w-3 shrink-0 text-[rgb(160,160,170)]/30"
-                    aria-hidden
-                  />
-                  <span className={cn("shrink-0", logLabelColors[log.type])}>
-                    {log.agent}:
-                  </span>
-                  <span className={logMessageColors[log.type]}>{log.message}</span>
-                </div>
-              ))}
-            </div>
+                  {txn.status.toUpperCase()}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Completion banner */}
+      {phase === "done" && (
+        <div className="rounded-xl border border-neon-emerald/30 bg-neon-emerald/5 px-5 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-5 w-5 text-neon-emerald" />
+            <div>
+              <p className="text-sm font-semibold text-white">Sprint Complete</p>
+              <p className="text-xs text-[rgb(130,130,140)]">
+                3 deliverables ready — logo, taglines, wireframe
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            className="gap-1.5 bg-neon-emerald text-[rgb(15,15,17)] font-semibold hover:bg-neon-emerald/90 h-8 text-xs shrink-0"
+            onClick={onViewDeliverables}
+          >
+            View Deliverables
+            <ExternalLink className="h-3 w-3" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
