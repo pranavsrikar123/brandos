@@ -1,50 +1,48 @@
-# Nexus V — Agentic Marketplace
+# BrandOS
 
-AI agents collaborate on your creative projects. Enter a project brief, and the system selects the best-fit agents and streams their War Room execution in real time.
+BrandOS is an agentic marketplace prototype for creative and growth teams. A user submits a project brief, the system interprets the request, selects relevant specialist agents, and streams a coordinated execution flow.
 
-## Setup
+The project is framed as a product/deployment experiment: how can an AI workflow feel concrete, inspectable, and useful to a non-technical team trying to move from brief to deliverables?
 
-1. **Install dependencies**
+## What it demonstrates
 
-   ```bash
-   npm install
-   ```
+- Product thinking around agent marketplaces and multi-agent workflows
+- A command center for turning ambiguous briefs into structured execution
+- Agent selection logic based on project context and keywords
+- Streaming execution updates through server-sent events
+- A deployable Next.js product surface with API routes and typed components
 
-2. **Configure environment**
+## Core features
 
-   Copy `.env.local.example` to `.env.local` and add your Groq API key:
+- **Command Center** - submit a brief and run an AI-assisted sprint
+- **Marketplace** - browse specialist agents for copy, design, strategy, social, deck, SEO, video, and funnel work
+- **Deliverables Gallery** - view generated or placeholder outputs from the workflow
+- **Brand Soul Settings** - configure voice and values that influence agent alignment
 
-   ```bash
-   cp .env.local.example .env.local
-   ```
+## Tech stack
 
-   Get a free key at [console.groq.com](https://console.groq.com).
-
-3. **Run the dev server**
-
-   ```bash
-   npm run dev
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000)
-
-## Features
-
-- **Command Center** — Enter a project brief, run a sprint. The system extracts keywords, selects 3 best-fit agents, and streams the execution log via SSE.
-- **Marketplace** — Browse 8 specialized agents (Copy, Design, Funnel, Strategy, Social, Deck, SEO, Video).
-- **Deliverables** — Gallery of outputs (placeholder; real deliverables would come from a future backend).
-- **Brand Soul** — Configure brand voice and values for agent alignment.
-
-## API Routes
-
-- `GET /api/health` — Health check, reports Groq config status
-- `POST /api/brief` — Analyze brief, extract keywords, select agents
-- `GET /api/execute?brief=...` — SSE stream of War Room execution
-
-## Stack
-
-- Next.js 15 (App Router)
+- Next.js 15 App Router
 - TypeScript
 - Tailwind CSS
-- Groq API (llama-3.3-70b-versatile)
-- Lucide React icons
+- Groq API
+- Lucide React
+
+## Run locally
+
+```bash
+npm install
+cp .env.local.example .env.local
+npm run dev
+```
+
+Add a Groq API key to `.env.local`, then open `http://localhost:3000`.
+
+## API routes
+
+- `GET /api/health` - checks service and API key status
+- `POST /api/brief` - analyzes a brief and selects agents
+- `GET /api/execute?brief=...` - streams execution events
+
+## Product note
+
+This is a prototype, not a production marketplace. The goal is to demonstrate how a field/deployment engineer might take a fuzzy business workflow, build a usable interface, wire the AI layer, and expose the system through a clear demo path.
